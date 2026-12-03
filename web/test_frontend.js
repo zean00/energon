@@ -421,11 +421,27 @@ test('samples browser: view switch, filters, render, pagination, CSV', async () 
   ctx.smpPage(1); // clamped at last page
   assert(getEl('smp_tbl').innerHTML.includes('page 3 / 3'), 'next past end clamps');
 
+  // All-fields toggle: extra telemetry headers/cells render only when on.
+  ctx.SMP = { count: 1, from: '2026-12-03', to: '2026-12-03', rows: [
+    ['2026-12-03 12:00', 'I1', 80, 940, 1450, 500, 12.3, 'battery', 230, 229.5, 52.8, 72, 2, [7, 3]],
+  ] };
+  ctx.smpFull(true);
+  let ftbl = getEl('smp_tbl').innerHTML;
+  assert(ftbl.includes('AC-in V') && ftbl.includes('AC-out V') && ftbl.includes('Batt V') && ftbl.includes('Fault'), 'full headers rendered');
+  assert(ftbl.includes('<td>7;3</td>'), 'fault words rendered joined, got ' + ftbl);
+  ctx.smpSort('batt_v');
+  await new Promise(r => setImmediate(r));
+  assert(fetches[fetches.length - 1].url.includes('sort=batt_v_asc'), 'extended column sorts, got ' + fetches[fetches.length - 1].url);
+  ctx.smpFull(false);
+  ftbl = getEl('smp_tbl').innerHTML;
+  assert(!ftbl.includes('AC-in V'), 'basic view hides extended columns');
+  assert(ftbl.includes('Gen kWh'), 'basic headers intact');
+
   // CSV export text: header + comma-escaped rows + nulls as empty fields.
-  ctx.SMP = { rows: [['2026-12-03 12:00', 'I1', 80, null, 1450, 500, 12.3, 'bat, "x"']] };
+  ctx.SMP = { rows: [['2026-12-03 12:00', 'I1', 80, null, 1450, 500, 12.3, 'bat, "x"', 230, 229.5, 52.8, 72, 2, [7, 3]]] };
   const csv = ctx.smpCSVText();
-  assert(csv.startsWith('time,inverter,soc_pct,load_w,pv_w,charge_w,gen_kwh,mode'));
-  assert(csv.includes('2026-12-03 12:00,I1,80,,1450,500,12.3,"bat, ""x"""'), 'CSV escaping + null->empty, got: ' + csv);
+  assert(csv.startsWith('time,inverter,soc_pct,load_w,pv_w,charge_w,gen_kwh,mode,ac_v,ac_out_v,batt_v,pv_v,op_state,fault_w'));
+  assert(csv.includes('2026-12-03 12:00,I1,80,,1450,500,12.3,"bat, ""x""",230,229.5,52.8,72,2,7;3'), 'CSV escaping + null->empty + extended fields, got: ' + csv);
 
   // Server-side validation error surfaces as a toast.
   ctx.fetch = async () => ({ ok: false, status: 400, json: async () => ({ error: 'bad inv', inv: 'XX' }) });

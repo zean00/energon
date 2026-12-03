@@ -15,6 +15,7 @@ Energon separates **inverter brand/protocol specifics** (`pkg/driver` + `drivers
   - Live SVG energy flow diagram per inverter.
   - Dynamic parameter tables & confirmation modals built directly from each driver's `ParamDefs()`.
   - Zoomable/pannable 1-minute energy history charts (SoC %, PV W, Load W) + multi-day kWh bar chart.
+  - Sample records browser: raw 1-minute rows with filters (inverter, range, time-of-day window, mode, SoC/load bounds), column-header sorting, pagination, CSV export, and an **All fields** toggle revealing the complete stored telemetry (AC-in/out V, battery V, PV V, op state, fault words).
   - Visual rule builder with live per-inverter condition evaluation (`why?`), **per-rule Telegram alert toggle** (`alert` / `muted`), and optional **per-rule inverter scope** (empty = applies to all inverters).
   - Simulation vs. Real actions switch with hard interlocks (fresh telemetry, no grid outage, global cooldown).
   - Weekly 100% SoC calibration scheduler (`all` or `selected` inverters, multi-day retries, automatic cut-off restore).

@@ -450,7 +450,7 @@ func (s *Server) handleSamples(w http.ResponseWriter, r *http.Request) {
 	if v := strings.TrimSpace(q.Get("sort")); v != "" {
 		if !history.ValidSort(v) {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "bad_sort",
-				"want": "<field>_asc|<field>_desc (time inv soc load pv chg gen mode)"})
+				"want": "<field>_asc|<field>_desc (time inv soc load pv chg gen mode ac_v ac_out_v batt_v pv_v op_state)"})
 			return
 		}
 		sq.Sort = v

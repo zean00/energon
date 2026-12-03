@@ -90,7 +90,7 @@
 <div class="sh" style="margin-bottom:14px"><h2>Sample records</h2><span class="sp"></span>
 <button class="ghost sm" onclick="showView('dash')">&larr; Back to dashboard</button></div>
 <section>
-	<div class="sh"><h2>Filters</h2><span class="hint">raw 1-minute samples &middot; click a column header to sort &middot; history keeps 60 days &middot; result capped at 20,000 rows</span></div>
+	<div class="sh"><h2>Filters</h2><span class="hint">raw 1-minute samples &middot; click a column header to sort &middot; tick &ldquo;All fields&rdquo; for the complete telemetry columns &middot; history keeps 60 days &middot; result capped at 20,000 rows</span></div>
 <div class="panel">
 <div class="smpf">
 <label>Inverter <select id="smp_inv" onchange="loadSamples()"></select></label>
@@ -111,6 +111,7 @@
 	<label>Mode <select id="smp_mode"><option value="">any</option><option value="mains">mains</option><option value="eco">eco</option><option value="battery">battery</option></select></label>
 	<label>SoC % <input type="number" id="smp_socmin" class="in" style="width:62px" placeholder="min">&ndash;<input type="number" id="smp_socmax" class="in" style="width:62px" placeholder="max"></label>
 <label>Load W <input type="number" id="smp_loadmin" class="in" style="width:70px" placeholder="min">&ndash;<input type="number" id="smp_loadmax" class="in" style="width:70px" placeholder="max"></label>
+<label><input type="checkbox" id="smp_full" onchange="smpFull(this.checked)"> All fields</label>
 <button class="pri sm" onclick="loadSamples()">Apply</button>
 <button class="sm" onclick="smpCSV()">Export CSV</button>
 </div>

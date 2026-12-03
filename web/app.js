@@ -1084,8 +1084,16 @@ async function setReal() {
 }
 
 /* ---------- samples browser ---------- */
-var SMP = null, SMP_PAGE = 0, SMP_INV_KEY = null, SMP_SORT = 'time_asc';
+var SMP = null, SMP_PAGE = 0, SMP_INV_KEY = null, SMP_SORT = 'time_asc', SMP_FULL = false;
 const SMP_PAGESIZE = 500;
+// Extended columns beyond the basic 8; indices into the flattened
+// sample-result rows [ts, inv, soc, load, pv, chg, gen, mode, ac_v,
+// ac_out_v, batt_v, pv_v, op_state, fault_w].
+const SMP_XCOLS = [
+  ['ac_v', 'AC-in V', true], ['ac_out_v', 'AC-out V', true], ['batt_v', 'Batt V', true],
+  ['pv_v', 'PV V', true], ['op_state', 'Op', true], ['fault_w', 'Fault', false],
+];
+function smpFull(on) { SMP_FULL = on; renderSamples(); }
 
 function smpPrime() {
   const ids = invIds(STATE) || [];
@@ -1150,19 +1158,30 @@ function renderSamples() {
   if (SMP_PAGE < 0) SMP_PAGE = 0;
   const off = SMP_PAGE * SMP_PAGESIZE;
   const slice = rows.slice(off, off + SMP_PAGESIZE);
+  const xcells = r => SMP_FULL
+    ? SMP_XCOLS.map(([id, , num], xi) => {
+        const v = r[8 + xi];
+        const txt = id === 'fault_w' ? (Array.isArray(v) ? v.join(';') : '') : f(v);
+        return `<td${num ? ' class="num"' : ''}>${esc(txt)}</td>`;
+      }).join('')
+    : '';
   const body = slice.map(r =>
     `<tr><td>${esc(r[0])}</td><td><b>${esc(r[1])}</b></td>` +
     `<td class="num">${f(r[2])}</td><td class="num">${f(r[3])}</td><td class="num">${f(r[4])}</td>` +
-    `<td class="num">${f(r[5])}</td><td class="num">${f(r[6])}</td><td>${esc(r[7] || '')}</td></tr>`
+    `<td class="num">${f(r[5])}</td><td class="num">${f(r[6])}</td><td>${esc(r[7] || '')}</td>${xcells(r)}</tr>`
   ).join('');
   const sarr = id => SMP_SORT === id + '_asc' ? '&nbsp;<span class="sarr">&uarr;</span>'
     : SMP_SORT === id + '_desc' ? '&nbsp;<span class="sarr">&darr;</span>' : '';
   const th = (id, label, num) =>
     `<th${num ? ' class="num"' : ''} onclick="smpSort('${id}')">${label}${sarr(id)}</th>`;
+  const xhead = SMP_FULL
+    ? SMP_XCOLS.map(([id, label, num]) => th(id, label, num)).join('')
+    : '';
   el.innerHTML =
     `<table id="smpt"><thead><tr>` +
     th('time', 'Time') + th('inv', 'Inverter') + th('soc', 'SoC %', true) + th('load', 'Load W', true) +
     th('pv', 'PV W', true) + th('chg', 'Charge W', true) + th('gen', 'Gen kWh (counter)', true) + th('mode', 'Mode') +
+    xhead +
     `</tr></thead>` +
     `<tbody>${body}</tbody></table>` +
     (pages > 1
@@ -1183,9 +1202,12 @@ function smpSort(field) {
 function smpCSVText() {
   if (!SMP) return '';
   const cell = v => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const lines = ['time,inverter,soc_pct,load_w,pv_w,charge_w,gen_kwh,mode'];
-  (SMP.rows || []).forEach(r => lines.push(
-    [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7] == null ? '' : r[7]].map(cell).join(',')));
+  const lines = ['time,inverter,soc_pct,load_w,pv_w,charge_w,gen_kwh,mode,ac_v,ac_out_v,batt_v,pv_v,op_state,fault_w'];
+  (SMP.rows || []).forEach(r => lines.push([
+    r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7] == null ? '' : r[7],
+    r[8], r[9], r[10], r[11], r[12],
+    Array.isArray(r[13]) ? r[13].join(';') : (r[13] == null ? '' : r[13]),
+  ].map(cell).join(',')));
   return lines.join('\n');
 }
 function smpCSV() {
