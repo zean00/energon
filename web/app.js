@@ -202,7 +202,14 @@ function renderInverters(s) {
       ? `<span class="pill bfault" title="${v.fault_w ? 'fault regs ' + esc(JSON.stringify(v.fault_w)) : 'battery voltage collapsed while running'}">BATT FAULT</span>`
       : '';
     const battv = v.batt_v != null ? ` <i class="dimtx">${f(v.batt_v)}V</i>` : '';
-    return `<tr><td class="name">${esc(k)}${brand}</td><td><span class="pill ${m[1]}">${m[0]}</span>${fault}</td>` +
+    // Live operating state (1 = on grid, 2 = on battery); shown only when it
+    // disagrees with the programmed work mode, e.g. battery priority but the
+    // inverter is passing through the grid below its back-gate SoC.
+    const opSrc = v.op_state === 1 ? 'grid' : v.op_state === 2 ? 'batt' : null;
+    const mm = opSrc && ((MODE(v.mode) === 'battery' && opSrc === 'grid') || (MODE(v.mode) === 'mains' && opSrc === 'batt'))
+      ? ` <i class="dimtx" title="inverter reports it is running on ${opSrc === 'grid' ? 'grid' : 'battery'} while its programmed work mode is ${MODE(v.mode)}">on ${opSrc}</i>`
+      : '';
+    return `<tr><td class="name">${esc(k)}${brand}</td><td><span class="pill ${m[1]}">${m[0]}</span>${mm}${fault}</td>` +
       `<td><div class="soc"><div class="bar"><i class="${cls}" style="width:${Math.min(v.soc || 0, 100)}%"></i></div><span>${f(v.soc)}%${battv}</span></div></td>` +
       `<td class="num">${f(v.load_w)} W</td><td class="num">${pv}</td><td class="num">${f(v.ac_v)} V</td>` +
       `<td class="hide-s">${gear}</td><td class="last hide-s">${last}</td>` +

@@ -171,6 +171,38 @@ test('battery fault badge and voltage render', () => {
   assert(getEl2('flow').innerHTML.includes('BATT FAULT'), 'flow diagram must label the fault');
 });
 
+test('live op-state tag on mode mismatch', () => {
+  const { ctx, getEl } = createHarness();
+  const s = JSON.parse(JSON.stringify(sampleState));
+  s.inverters.I1.mode = 'battery';
+  s.inverters.I1.op_state = 1; // inverter actually passing through the grid
+  ctx.renderInverters(s);
+  const html = getEl('invb').innerHTML;
+  assert(html.includes('on grid'), 'battery mode + op_state 1 must show the on-grid tag');
+
+  // Agreement stays quiet, and mains mode running on battery is tagged too.
+  const h2 = createHarness();
+  s.inverters.I1.op_state = 2;
+  h2.ctx.renderInverters(s);
+  const html2 = h2.getEl('invb').innerHTML;
+  assert(!html2.includes('on grid') && !html2.includes('on batt'),
+    'battery mode + op_state 2 (agreeing) must show no tag');
+
+  const h3 = createHarness();
+  s.inverters.I1.mode = 'mains';
+  h3.ctx.renderInverters(s);
+  const html3 = h3.getEl('invb').innerHTML;
+  assert(html3.includes('on batt'), 'mains mode + op_state 2 must show the on-batt tag');
+
+  // Flow diagram already keys the grid path off the live grid_feed.
+  const h4 = createHarness();
+  s.inverters.I1.mode = 'battery';
+  s.inverters.I1.grid_feed = true;
+  h4.ctx.renderFlow(s);
+  const flow = h4.getEl('flow').innerHTML;
+  assert(flow.includes('feeding'), 'grid path must be labelled feeding when grid_feed=true and mode is battery');
+});
+
 test('energy flow uses dynamic inverters and grid_label', () => {
   const { ctx, getEl } = createHarness();
   ctx.renderFlow(sampleState);
