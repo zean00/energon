@@ -1,0 +1,42 @@
+{
+  "listen": ":5027",
+  "data_dir": "./data-demo",
+  "cycle_s": 10,
+  "stale_s": 180,
+  "exec_cooldown_s": 900,
+  "refresh_cooldown_s": 5,
+  "grid_v_min": 180.0,
+  "grid_label": "Grid",
+  "inverters": [
+    {
+      "id": "INV1",
+      "name": "Main House (Mock)",
+      "driver": "mock",
+      "rated_w": 5000,
+      "bank_kwh": 10.0,
+      "seed_overnight_w": 600,
+      "config": {
+        "initial_mode": "battery",
+        "initial_soc": 78,
+        "base_load_w": 750,
+        "peak_pv_w": 2800,
+        "supports_charge_gear": true
+      }
+    },
+    {
+      "id": "INV2",
+      "name": "Workshop (Mock)",
+      "driver": "mock",
+      "rated_w": 3000,
+      "bank_kwh": 5.0,
+      "seed_overnight_w": 350,
+      "config": {
+        "initial_mode": "mains",
+        "initial_soc": 55,
+        "base_load_w": 420,
+        "peak_pv_w": 1600,
+        "supports_charge_gear": false
+      }
+    }
+  ]
+}

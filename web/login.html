@@ -1,0 +1,48 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in &mdash; Energon</title>
+<style>
+:root{--bg:#0e1619;--panel:#152329;--line:#24404a;--tx:#dbe9ec;--dim:#85a3ab;
+--faint:#54747d;--acc:#2fae74;--err:#e26d5a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:13px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;
+min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+padding:26px 24px;width:min(340px,94vw)}
+h1{font-size:16px;margin:0 0 4px;font-weight:650}
+p.sub{margin:0 0 18px;color:var(--dim);font-size:12px}
+label{display:block;color:var(--dim);font-size:12px;margin:10px 0 4px}
+input{width:100%;background:#0b1a1f;color:var(--tx);border:1px solid var(--line);
+border-radius:6px;padding:9px 10px;font:inherit;font-size:13.5px}
+input:focus{outline:none;border-color:var(--acc)}
+button{width:100%;margin-top:16px;font:inherit;font-size:13px;font-weight:600;padding:9px 12px;
+border:1px solid #2a8a63;border-radius:6px;background:#1d6a4c;color:#d9ffe9;cursor:pointer}
+button:hover{background:#23805a}
+.err{color:var(--err);font-size:12.5px;margin:10px 0 0;min-height:16px}
+.hint{color:var(--faint);font-size:11.5px;margin-top:14px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>Energon</h1>
+<p class="sub">Sign in to the solar inverter controller</p>
+<form method="post" action="/login" id="lf">
+<label for="u">Username</label>
+<input id="u" name="username" autocomplete="username" autofocus required>
+<label for="p">Password</label>
+<input id="p" name="password" type="password" autocomplete="current-password" required>
+<div class="err" id="err"></div>
+<button type="submit">Sign in</button>
+</form>
+<div class="hint">Session lasts 7 days &middot; default login admin / admin until you change it in Settings.</div>
+</div>
+<script>
+const q=new URLSearchParams(location.search);
+if(q.get('e')==='1')document.getElementById('err').textContent='Wrong username or password';
+if(q.get('o')==='1')document.getElementById('err').textContent='Signed out';
+</script>
+</body>
+</html>

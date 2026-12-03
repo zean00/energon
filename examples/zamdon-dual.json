@@ -1,0 +1,37 @@
+{
+  "listen": ":5027",
+  "data_dir": "./data",
+  "cycle_s": 60,
+  "stale_s": 180,
+  "exec_cooldown_s": 900,
+  "refresh_cooldown_s": 8,
+  "grid_v_min": 180.0,
+  "grid_label": "Grid",
+  "inter_poll_gap_s": 2,
+  "inverters": [
+    {
+      "id": "I1",
+      "name": "Inverter 1",
+      "driver": "zamdon_eybond",
+      "rated_w": 5000,
+      "bank_kwh": 10.0,
+      "seed_overnight_w": 700,
+      "config": {
+        "relay_url": "http://127.0.0.1:5026",
+        "device_id": "I1"
+      }
+    },
+    {
+      "id": "I2",
+      "name": "Inverter 2",
+      "driver": "zamdon_eybond",
+      "rated_w": 5000,
+      "bank_kwh": 10.0,
+      "seed_overnight_w": 700,
+      "config": {
+        "relay_url": "http://127.0.0.1:5026",
+        "device_id": "I2"
+      }
+    }
+  ]
+}

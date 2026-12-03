@@ -1,0 +1,134 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Energon &mdash; Solar Energy Controller</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="top">
+<h1 onclick="showView('dash')">Energon</h1>
+<span class="sp"></span>
+<div class="status"><span class="dot" id="dot"></span><span id="stext">&hellip;</span></div>
+<button class="tgl" id="realbtn" onclick="setReal()"><i></i><span id="realbtn_tx">Real actions</span></button>
+<button class="sm navbtn" id="sampbtn" onclick="showView(VIEW=='samples'?'dash':'samples')">Samples</button>
+<button class="sm navbtn" id="setbtn" onclick="showView(VIEW=='settings'?'dash':'settings')">Settings</button>
+<button class="sm" title="end this session" onclick="logout()">Log out</button>
+</div>
+<main>
+<div id="view_dash">
+<div class="defbar hide" id="defbar"><span>Default login (<b>admin</b> / <b>admin</b>) is active &mdash; change it in Settings.</span><span class="sp" style="flex:1"></span><button class="sm pri" onclick="showView('settings')">Open Settings</button></div>
+<div class="calbar hide" id="calbar"><span id="calbar_tx"></span><span class="sp" style="flex:1"></span><button class="sm" onclick="showView('settings')">Calibration settings</button></div>
+
+<section>
+<div class="sh"><h2>Energy flow</h2><span class="sp"></span>
+<span class="hint">live power flow reported by each inverter driver</span></div>
+<div class="flows" id="flow"></div>
+</section>
+
+<section>
+<div class="sh"><h2>Inverters</h2><span class="sp"></span>
+<button class="ghost sm" id="refreshbtn" onclick="doRefresh()">Refresh now</button>
+<span class="hint" id="clock"></span></div>
+<table id="inv"><thead><tr><th>Inverter</th><th>Mode</th><th>Battery</th><th class="num">Load</th>
+<th class="num">PV</th><th class="num">Grid</th><th class="hide-s">Charging</th><th class="hide-s">Last decision</th><th class="num hide-s">Data</th></tr></thead>
+<tbody id="invb"></tbody></table>
+</section>
+
+<section>
+<div class="sh"><h2>Energy history</h2>
+<span class="hint">1-minute samples &middot; PV kWh from generation counter &middot; discharge estimated from SoC slope</span>
+<span class="sp"></span>
+<select class="psel" id="histspan" onchange="pickSpan(this.value)"><option value="7">7d</option><option value="14" selected>14d</option><option value="30">30d</option><option value="60">60d</option></select>
+<select class="psel" id="histinv" onchange="pickInv(this.value)"></select></div>
+<div id="histdays"></div>
+<div id="daycurves"></div>
+<div id="kwhbars"></div>
+</section>
+
+<section>
+<div class="sh"><h2>Parameters</h2>
+<span class="hint">reads are live &middot; every write needs your confirmation and is verified by re-read</span>
+<span class="sp"></span>
+<button class="ghost sm hide" id="params_more_btn" onclick="toggleAllParams()">Show all parameters</button></div>
+<div id="params"></div>
+</section>
+
+<section>
+<div class="sh"><h2>Rules</h2><span class="hint">top wins</span><span class="sp"></span>
+<button class="ghost sm" onclick="togSetting('rules_set')">Settings</button>
+<button class="pri sm" onclick="addRule()">+ Add rule</button></div>
+<div class="panel form" id="rules_set"><div class="frow" id="setrow"></div></div>
+<div id="editorBox"></div>
+<table class="rules"><thead><tr><th class="en">On</th><th>Rule</th><th>Status</th><th class="hide-s" style="width:130px">Order</th></tr></thead>
+<tbody id="ruleList"></tbody></table>
+<div class="hint" style="font-size:11.5px;color:var(--faint);margin-top:6px">Only "Switch work mode" can write to an inverter, and only while Real actions is ON. Events and proposals never write.</div>
+</section>
+
+<section>
+<div class="sh"><h2>Events</h2><span class="hint" id="fcount"></span><span class="sp"></span>
+<label class="hint" style="display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="hbt"> heartbeats</label></div>
+<div class="feed" id="feed"></div>
+</section>
+</div>
+
+<div id="view_set" class="hide">
+<div class="sh" style="margin-bottom:14px"><h2>Settings</h2><span class="sp"></span>
+<button class="ghost sm" onclick="showView('dash')">&larr; Back to dashboard</button></div>
+<section><div class="sh"><h2>Web admin login</h2><span class="hint" id="auth_state"></span></div>
+<div class="panel" id="auth_box"></div></section>
+<section><div class="sh"><h2>Weekly 100% calibration</h2><span class="hint" id="calstate"></span><span class="sp"></span>
+<button class="ghost sm hide" id="cal_abort" onclick="calAbort()">Abort &amp; restore</button></div>
+<div class="panel" id="calib_box"></div></section>
+<section><div class="sh"><h2>Alerts</h2><span class="hint" id="alstate"></span><span class="sp"></span>
+<button class="ghost sm" onclick="alTest()">Send test</button></div>
+<div class="panel" id="alerts_box"></div></section>
+</div>
+
+<div id="view_samples" class="hide">
+<div class="sh" style="margin-bottom:14px"><h2>Sample records</h2><span class="sp"></span>
+<button class="ghost sm" onclick="showView('dash')">&larr; Back to dashboard</button></div>
+<section>
+	<div class="sh"><h2>Filters</h2><span class="hint">raw 1-minute samples &middot; click a column header to sort &middot; history keeps 60 days &middot; result capped at 20,000 rows</span></div>
+<div class="panel">
+<div class="smpf">
+<label>Inverter <select id="smp_inv" onchange="loadSamples()"></select></label>
+<label>Range <select id="smp_range" onchange="smpRange()">
+<option value="1">Today</option>
+<option value="2">Last 2 days</option>
+<option value="3" selected>Last 3 days</option>
+<option value="7">Last 7 days</option>
+<option value="14">Last 14 days</option>
+<option value="30">Last 30 days</option>
+<option value="60">Last 60 days</option>
+<option value="custom">Custom&hellip;</option></select></label>
+<span id="smp_custom" class="hide" style="display:flex;gap:10px;align-items:center">
+<label>From <input type="date" id="smp_from"></label>
+<label>To <input type="date" id="smp_to"></label>
+</span>
+<label>Window <input type="time" id="smp_tstart" class="in" style="width:104px"> &ndash; <input type="time" id="smp_tend" class="in" style="width:104px"></label>
+	<label>Mode <select id="smp_mode"><option value="">any</option><option value="mains">mains</option><option value="eco">eco</option><option value="battery">battery</option></select></label>
+	<label>SoC % <input type="number" id="smp_socmin" class="in" style="width:62px" placeholder="min">&ndash;<input type="number" id="smp_socmax" class="in" style="width:62px" placeholder="max"></label>
+<label>Load W <input type="number" id="smp_loadmin" class="in" style="width:70px" placeholder="min">&ndash;<input type="number" id="smp_loadmax" class="in" style="width:70px" placeholder="max"></label>
+<button class="pri sm" onclick="loadSamples()">Apply</button>
+<button class="sm" onclick="smpCSV()">Export CSV</button>
+</div>
+<div class="hint" id="smp_meta" style="margin-top:8px"></div>
+</div>
+</section>
+<section>
+<div id="smp_tbl"></div>
+</section>
+</div>
+</main>
+<div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
+<div id="toast"></div>
+<datalist id="timetok">
+<option value="sunrise"></option><option value="sunrise+30"></option><option value="sunrise+60"></option>
+<option value="sunset-240"></option><option value="sunset-120"></option><option value="sunset-60"></option>
+<option value="sunset"></option><option value="sunset+15"></option><option value="00:00"></option><option value="12:00"></option>
+</datalist>
+<script src="/app.js"></script>
+</body>
+</html>
