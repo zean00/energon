@@ -63,10 +63,10 @@ func TestDecodeSettingsAll23(t *testing.T) {
 		"charge_current": 68, "current_limit": 400, "power_value": 3000,
 		"low_v_recover_soc": 10, "charge_cut_alt": 0,
 		"output_voltage": "220VAC", "frequency": "50Hz",
-		"battery_type": "(GROWATT)Lithium",
+		"battery_type":    "(GROWATT)Lithium",
 		"battery_restart": "Battery recovery does not turn on",
-		"remote_switch": "Off state",
-		"generator_mode": "Normal mode",
+		"remote_switch":   "Off state",
+		"generator_mode":  "Normal mode",
 	}
 	for k, want := range expect {
 		if got := snap.Params[k]; got != want {

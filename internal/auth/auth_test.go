@@ -22,17 +22,17 @@ func TestPBKDF2MatchesPythonVector(t *testing.T) {
 	if v != want {
 		t.Fatalf("RFC vector mismatch: got %s want %s", v, want)
 	}
-		if len(got) != 64 {
-			t.Fatalf("expected 64-char hex, got %d", len(got))
-		}
-		// Verified against shadow_controller.py (AUTH_ITER = 100_000)
-		pySalt, _ := hex.DecodeString("fac19a481e3da70bfd1558a8bb22fc6f")
-		pyGot := hex.EncodeToString(pbkdf2SHA256([]byte("admin"), pySalt, DefaultIter, 32))
-		pyWant := "e9061bcd160b4941ec9fe45ed9bd2aff57fce12407df443b8d5cdfba546d4cc0"
-		if pyGot != pyWant {
-			t.Fatalf("Python shadow_controller.py 100k-iter vector mismatch: got %s want %s", pyGot, pyWant)
-		}
+	if len(got) != 64 {
+		t.Fatalf("expected 64-char hex, got %d", len(got))
 	}
+	// Verified against shadow_controller.py (AUTH_ITER = 100_000)
+	pySalt, _ := hex.DecodeString("fac19a481e3da70bfd1558a8bb22fc6f")
+	pyGot := hex.EncodeToString(pbkdf2SHA256([]byte("admin"), pySalt, DefaultIter, 32))
+	pyWant := "e9061bcd160b4941ec9fe45ed9bd2aff57fce12407df443b8d5cdfba546d4cc0"
+	if pyGot != pyWant {
+		t.Fatalf("Python shadow_controller.py 100k-iter vector mismatch: got %s want %s", pyGot, pyWant)
+	}
+}
 
 func TestAuthLifecycleAndChange(t *testing.T) {
 	dir := t.TempDir()

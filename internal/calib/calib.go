@@ -53,14 +53,14 @@ type LastRun struct {
 
 // State is the runtime state persisted in calib.json.
 type State struct {
-	Active         bool                    `json:"active"`
-	Simulated      bool                    `json:"simulated"`
-	StartedTS      *float64                `json:"started_ts"`
-	StartedDay     string                  `json:"started_day"`
-	DeadlineTS     *float64                `json:"deadline_ts"`
-	LastProgressDay string                 `json:"last_progress_day"`
-	Targets        map[string]*TargetState `json:"targets"`
-	LastRun        *LastRun                `json:"last_run"`
+	Active          bool                    `json:"active"`
+	Simulated       bool                    `json:"simulated"`
+	StartedTS       *float64                `json:"started_ts"`
+	StartedDay      string                  `json:"started_day"`
+	DeadlineTS      *float64                `json:"deadline_ts"`
+	LastProgressDay string                  `json:"last_progress_day"`
+	Targets         map[string]*TargetState `json:"targets"`
+	LastRun         *LastRun                `json:"last_run"`
 }
 
 // File is the JSON structure of calib.json.

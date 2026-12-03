@@ -47,17 +47,17 @@ type View struct {
 
 // Manager manages credentials, sessions, and login throttling.
 type Manager struct {
-	path      string
-	iter      int
-	ttl       time.Duration
-	maxSess   int
-	cacheKey  []byte
-	mu        sync.Mutex
-	cur       storedAuth
-	cacheMAC  []byte
-	sessions  map[string]time.Time
-	fails     map[string][]time.Time
-	onLog     func(map[string]any)
+	path     string
+	iter     int
+	ttl      time.Duration
+	maxSess  int
+	cacheKey []byte
+	mu       sync.Mutex
+	cur      storedAuth
+	cacheMAC []byte
+	sessions map[string]time.Time
+	fails    map[string][]time.Time
+	onLog    func(map[string]any)
 }
 
 // New creates a Manager backed by path (e.g. <data_dir>/auth.json).

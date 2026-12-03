@@ -1,9 +1,9 @@
-energon
-energon-linux-*
-eybond-relay
-eybond-relay-linux-*
-data/
-data-demo/
+/energon
+/energon-linux-*
+/eybond-relay
+/eybond-relay-linux-*
+/data/
+/data-demo/
 *.json.tmp
 shadow.jsonl
 alerts.json
@@ -11,4 +11,4 @@ auth.json
 calib.json
 rules.json
 real_actions.json
-history/
+/history/
