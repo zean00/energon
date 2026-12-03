@@ -43,13 +43,15 @@ type ChatInfo struct {
 func DefaultConfig() Config {
 	return Config{
 		Events: map[string]bool{
-			"grid_out":   true,
-			"grid_clear": true,
-			"exec":       true,
-			"rule_match": true,
-			"read_fail":  false,
-			"calib":      true,
-			"pv_drop":    true,
+			"grid_out":      true,
+			"grid_clear":    true,
+			"exec":          true,
+			"rule_match":    true,
+			"read_fail":     false,
+			"calib":         true,
+			"pv_drop":       true,
+			"battery_fault": true,
+			"battery_clear": true,
 		},
 		Channels: Channels{
 			Telegram: TelegramConfig{},

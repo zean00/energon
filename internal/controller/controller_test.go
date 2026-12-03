@@ -187,11 +187,13 @@ func TestRuleStreakBackfillOnRestart(t *testing.T) {
 		t.Skip("too close to midnight for same-day backfill rows")
 	}
 
-	// rules.json with a single high_load rule (mode battery + load >= 55% for 5 min)
-	// so evaluation order is deterministic.
+	// rules.json with a single high_load rule (mode battery + load >= 30% for 5 min)
+	// so evaluation order is deterministic. 30% (900 W) sits below the mock
+	// driver's all-hours load floor (base*0.5 = 33.3% of rated), so the live
+	// evaluation never resets the backfilled streak regardless of test time.
 	rulesJSON := `{"settings":{"sunrise":"05:25","sunset":"17:50","rainy_months":[11,12,1,2,3],"charge_cut":95},
 "rules":[{"id":"high_load","name":"High load","enabled":true,"alert":false,
-"when":[{"type":"mode_is","value":"battery"},{"type":"load_above_pct","pct":55,"for_min":5}],
+"when":[{"type":"mode_is","value":"battery"},{"type":"load_above_pct","pct":30,"for_min":5}],
 "actions":[{"type":"set_mode","value":"mains"}]}]}`
 	if err := os.WriteFile(filepath.Join(dir, "rules.json"), []byte(rulesJSON), 0o644); err != nil {
 		t.Fatal(err)

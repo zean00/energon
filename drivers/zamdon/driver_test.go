@@ -234,15 +234,23 @@ func TestDecodeTelemetryBattVFaultW(t *testing.T) {
 	}
 
 	// Battery MCB trip scenario: terminal voltage collapses and fault-candidate
-	// words (0x3008, 0x300F, 0x3011, 0x3014) go nonzero.
+	// words (0x300F, 0x3011, 0x3014 — NOT word 8, which is AC-in frequency)
+	// go nonzero.
 	regs[14] = 12 // 1.2 V
-	regs[8] = 7
-	regs[15] = 3
+	regs[15] = 7
+	regs[20] = 3
 	tel, _ = DecodeTelemetry(regs)
 	if tel.BattV == nil || *tel.BattV != 1.2 {
 		t.Fatalf("BattV = %v, want 1.2", tel.BattV)
 	}
 	if len(tel.FaultW) != 2 || tel.FaultW[0] != 7 || tel.FaultW[1] != 3 {
 		t.Fatalf("FaultW = %v, want [7 3]", tel.FaultW)
+	}
+
+	// Word 8 carries the AC-in frequency (×10), never a fault candidate.
+	regs[8] = 500
+	tel, _ = DecodeTelemetry(regs)
+	if len(tel.FaultW) != 2 || tel.FaultW[0] != 7 || tel.FaultW[1] != 3 {
+		t.Fatalf("FaultW = %v, word 8 (AC freq) must be ignored", tel.FaultW)
 	}
 }

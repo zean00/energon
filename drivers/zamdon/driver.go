@@ -355,13 +355,18 @@ func DecodeTelemetry(regs []int) (driver.Telemetry, error) {
 		bv := float64(regs[14]) / 10.0
 		t.BattV = &bv
 	}
-	// Fault-candidate words: registers the inverter keeps at 0 in healthy
-	// operation (0x3008, 0x300F, 0x3011, 0x3014). When one turns nonzero the
-	// controller watchdog treats it as a possible fault code (e.g. battery
-	// MCB tripped — comms stay alive but the battery is gone). The exact
-	// code map is unknown; the raw values are surfaced for calibration.
+	// Fault-candidate words: registers that stayed 0 across every observed
+	// operating state (grid present and out, day and night, load 0.6-3.3 kW).
+	// When one turns nonzero the controller watchdog treats it as a possible
+	// fault code (e.g. battery MCB tripped — comms stay alive but the battery
+	// is gone). The exact code map is unknown; raw values are surfaced for
+	// calibration. Word 8 (0x3008) is NOT a candidate: it is AC-in frequency
+	// ×10 (499-500 with grid, 0 when the grid is out) — it read 0 during the
+	// original grid-out mapping window and was briefly mistaken for a fault
+	// word until the grid returned and produced a false battery_fault on
+	// 2026-12-03.
 	if len(regs) >= 21 {
-		for _, i := range []int{8, 15, 17, 20} {
+		for _, i := range []int{15, 17, 20} {
 			if regs[i] != 0 {
 				t.FaultW = append(t.FaultW, regs[i])
 			}
