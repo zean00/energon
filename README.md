@@ -124,3 +124,8 @@ make relay       # CGO_ENABLED=0 static eybond-relay binary
 make build-pi64  # Cross-compile both binaries for Raspberry Pi (linux/arm64)
 make build-pi32  # Cross-compile both binaries for 32-bit Raspberry Pi (linux/armv7)
 ```
+
+## License
+
+Energon is released under the **GNU General Public License v2.0** — see [LICENSE](LICENSE).
+
