@@ -127,5 +127,5 @@ make build-pi32  # Cross-compile both binaries for 32-bit Raspberry Pi (linux/ar
 
 ## License
 
-Energon is released under the **GNU General Public License v2.0** — see [LICENSE](LICENSE).
+Energon is released under the **GNU General Public License v3.0** &copy; Sahal Zain &mdash; see [LICENSE](LICENSE).
 
