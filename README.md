@@ -22,6 +22,16 @@ Energon separates **inverter brand/protocol specifics** (`pkg/driver` + `drivers
   - Daytime PV voltage drop (MCB trip) detector with sibling inverter comparison and hysteresis.
   - Salted PBKDF2-HMAC-SHA256 web login + Telegram alert settings (`0600` files).
 
+## Screenshots
+
+**Dashboard** &mdash; live energy flow, inverter table, zoomable 1-minute history and the rule table (mock demo data):
+
+![Energon dashboard](docs/screenshots/dashboard.png)
+
+**Sample records browser** &mdash; raw 1-minute rows with the **All fields** toggle revealing the complete telemetry columns (AC-in/out V, battery V, PV V, op state, fault words) and an 11:00&ndash;12:30 time-of-day window filter:
+
+![Sample records browser](docs/screenshots/samples-all-fields.png)
+
 ## Quick Start (Zero Hardware)
 
 ```bash
