@@ -271,6 +271,11 @@ func DefaultFile() File {
 				When: []map[string]any{
 					{"type": "time_between", "start": "sunset+15", "end": "sunrise"},
 					{"type": "mode_is", "value": "mains"},
+					// Stay above the reserve floor: energy_covers only says the
+					// bank can reach sunrise; without this guard the night rule
+					// drains straight through the 50% rainy reserve and fights
+					// the reserve rule all night. (zean720, 2026-12-05)
+					{"type": "soc_above", "pct": float64(50)},
 					{"type": "energy_covers", "until": "sunrise+120"},
 				},
 				Actions: []map[string]any{{"type": "set_mode", "value": "battery"}},
