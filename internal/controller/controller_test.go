@@ -440,3 +440,202 @@ func TestBatteryFaultBlocksBatteryModeWrite(t *testing.T) {
 		t.Fatalf("lastRuleK = %q, want blocked:battery_fault", k)
 	}
 }
+
+// TestBattFlowIdleOverridesSoCSlope replays the zean720 I2 incident (2026-12-05
+// evening): a genuine battery discharge ended minutes ago, the grid took over
+// and the SoC went flat — but the 90-minute slope window still holds the drop,
+// so the trend says "discharging" while the battery physically moves no
+// current. Instantaneous power (grid feeding, charge ≈ 0 A) must win.
+func TestBattFlowIdleOverridesSoCSlope(t *testing.T) {
+	words := make([]int, 22)
+	words[0] = 2280 // 228.0 V AC-in
+	words[1] = 2295
+	words[5] = 400 // 400 W load
+	words[10] = 1  // grid feeding the loads (GridFeed=true)
+	words[14] = 532
+	words[16] = 0 // 0.0 A battery charge current → ChargeW = 0 W
+	words[18] = 0 // no PV (night)
+	regs4000 := make([]int, 32)
+	regs4000[0x00] = 0x0103
+	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
+		if len(parts) >= 4 && parts[0] == "read" {
+			if strings.HasSuffix(strings.ToLower(parts[2]), "3000") {
+				_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "regs": words})
+				return
+			}
+			if strings.HasSuffix(strings.ToLower(parts[2]), "4000") {
+				_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "regs": regs4000})
+				return
+			}
+		}
+		http.NotFound(w, r)
+	}))
+	defer relay.Close()
+
+	dir := t.TempDir()
+	cfg := config.Default()
+	cfg.DataDir = dir
+	cfg.Inverters = []driver.InverterMeta{
+		{
+			ID:      "I2",
+			Name:    "Zamdon I2",
+			Brand:   "zamdon_eybond",
+			RatedW:  5000,
+			BankKWh: 10.0,
+			Config:  json.RawMessage(fmt.Sprintf(`{"relay_url":%q,"device_id":"1"}`, relay.URL)),
+		},
+	}
+	c, err := New(cfg)
+	if err != nil {
+		t.Fatalf("New controller: %v", err)
+	}
+	now := time.Date(2026, 12, 5, 19, 0, 0, 0, time.Local)
+	c.nowFn = func() time.Time { return now }
+
+	ctx := context.Background()
+	prev := -1
+	// Real discharge 60% → 48% over 30 min, then the grid takes over and the
+	// SoC stays flat for another 15 minutes (integer-quantized SoC, like live).
+	socSeq := []int{60, 58, 56, 54, 52, 50, 48, 48, 48, 48}
+	for i, soc := range socSeq {
+		words[13] = soc
+		c.StepOnce(ctx, i+1, &prev)
+		now = now.Add(5 * time.Minute)
+	}
+
+	// The trend is still deeply negative — the old chain would say "discharge".
+	c.mu.RLock()
+	slope := socSlopeLocked(c.invs["I2"])
+	c.mu.RUnlock()
+	if slope > -0.3 {
+		t.Fatalf("test setup: slope = %v, want < -0.3 to exercise the stale trend", slope)
+	}
+
+	inv := c.BuildState()["inverters"].(map[string]any)["I2"].(map[string]any)
+	if inv["batt_flow"] != "idle" {
+		t.Fatalf("batt_flow = %v with grid feeding and 0 A charge, want idle", inv["batt_flow"])
+	}
+}
+
+// TestModeFlapLock verifies the anti-flap window: any observed mode change
+// (rule write, manual dashboard write, cloud write) arms a ModeLockS window in
+// which rules may not write the opposite mode. Same-mode rule writes stay
+// allowed, the window expires into normal operation, and a later manual flip
+// re-arms the lock over an earlier rule-armed one (the user always wins).
+func TestModeFlapLock(t *testing.T) {
+	words := make([]int, 22)
+	words[0] = 2280
+	words[1] = 2295
+	words[5] = 400
+	words[10] = 1
+	words[13] = 60
+	words[14] = 532
+	regs4000 := make([]int, 32)
+	regs4000[0x00] = 0x0103 // battery
+	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
+		if len(parts) >= 4 && parts[0] == "read" {
+			if strings.HasSuffix(strings.ToLower(parts[2]), "3000") {
+				_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "regs": words})
+				return
+			}
+			if strings.HasSuffix(strings.ToLower(parts[2]), "4000") {
+				_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "regs": regs4000})
+				return
+			}
+		}
+		if len(parts) >= 4 && parts[0] == "write" {
+			var addr, val int
+			_, _ = fmt.Sscanf(strings.TrimPrefix(strings.ToLower(parts[2]), "0106"), "%x", &addr)
+			_, _ = fmt.Sscanf(parts[3], "%x", &val)
+			if addr >= 0x4000 && addr < 0x4020 {
+				regs4000[addr-0x4000] = val
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer relay.Close()
+
+	dir := t.TempDir()
+	rulesJSON := `{"settings":{"sunrise":"05:25","sunset":"17:50","rainy_months":[11,12,1,2,3],"charge_cut":95},
+"rules":[{"id":"to_batt","name":"To battery","enabled":true,"alert":false,
+"when":[{"type":"mode_is","value":"mains"}],
+"actions":[{"type":"set_mode","value":"battery"}]}]}`
+	if err := os.WriteFile(filepath.Join(dir, "rules.json"), []byte(rulesJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := config.Default()
+	cfg.DataDir = dir
+	cfg.ExecCooldownS = 0 // isolate the mode lock from the global cooldown
+	cfg.Inverters = []driver.InverterMeta{
+		{
+			ID:      "I2",
+			Name:    "Zamdon I2",
+			Brand:   "zamdon_eybond",
+			RatedW:  5000,
+			BankKWh: 10.0,
+			Config:  json.RawMessage(fmt.Sprintf(`{"relay_url":%q,"device_id":"1"}`, relay.URL)),
+		},
+	}
+	c, err := New(cfg)
+	if err != nil {
+		t.Fatalf("New controller: %v", err)
+	}
+	c.SetReal(true)
+	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.Local)
+	c.nowFn = func() time.Time { return now }
+
+	lastK := func() string {
+		c.mu.RLock()
+		defer c.mu.RUnlock()
+		return c.invs["I2"].lastRuleK
+	}
+	modeReg := func() int { return regs4000[0x00] }
+
+	ctx := context.Background()
+	prev := -1
+
+	// 1) Baseline cycle: first settings read, no prior mode — no lock armed.
+	c.StepOnce(ctx, 1, &prev)
+
+	// 2) Manual/external mode flip battery → mains: arms the lock (user wins).
+	now = now.Add(time.Minute)
+	regs4000[0x00] = 0x0101
+	c.StepOnce(ctx, 3, &prev) // zamdon reads settings on odd cycles
+
+	// 3) Within the window the opposite-mode rule write must be blocked.
+	now = now.Add(time.Minute)
+	c.StepOnce(ctx, 5, &prev)
+	if modeReg() != 0x0101 {
+		t.Fatalf("rule wrote battery mode while mode_lock active: regs4000[0]=%04x", modeReg())
+	}
+	if k := lastK(); k != "blocked:mode_lock" {
+		t.Fatalf("lastRuleK = %q, want blocked:mode_lock", k)
+	}
+
+	// 4) After the window expires the same rule executes normally.
+	now = now.Add(3700 * time.Second)
+	c.StepOnce(ctx, 7, &prev)
+	if modeReg() != 0x0103 {
+		t.Fatalf("rule write after lock expiry missing: regs4000[0]=%04x, want 0x0103", modeReg())
+	}
+	if k := lastK(); k != "exec" {
+		t.Fatalf("lastRuleK = %q, want exec", k)
+	}
+
+	// 5) Manual flip back to mains re-arms the lock over the rule-armed one:
+	//    the battery rule is blocked again even though a rule exec just happened.
+	now = now.Add(time.Minute)
+	regs4000[0x00] = 0x0101
+	c.StepOnce(ctx, 9, &prev)
+	if modeReg() != 0x0101 {
+		t.Fatalf("manual flip lost: regs4000[0]=%04x, want 0x0101", modeReg())
+	}
+	if k := lastK(); k != "blocked:mode_lock" {
+		t.Fatalf("lastRuleK = %q after manual re-arm, want blocked:mode_lock", k)
+	}
+}

@@ -56,6 +56,10 @@ type invState struct {
 	ruleSeeded bool // for_min streaks rebuilt from history after this restart
 	lastRuleID string
 	lastRuleK  string // "exec" | "fired" | "blocked:..."
+	// mode-flap lock: the mode of the last observed mode change and when it
+	// happened. Within ModeLockS, rules may not write the opposite mode.
+	lockMode string
+	lockTS   time.Time
 	// battery-disconnect watchdog (MCB tripped: RS485 stays alive, battery gone)
 	battFaultStreak int  // consecutive suspect cycles
 	battOKStreak    int  // consecutive healthy cycles
@@ -246,6 +250,11 @@ func socSlopeLocked(s *invState) float64 {
 	return 0
 }
 
+// battFlowIdleW: battery current (W) at or below which the battery counts as
+// idle in the flow diagram, overriding the SoC-slope trend. Zamdon ChargeW is
+// battV × chargeA, so 25 W ≈ half an ampere of trickle.
+const battFlowIdleW = 25.0
+
 func (c *Controller) applyTelemetry(id string, tel driver.Telemetry, tmin int) {
 	now := c.nowFn()
 	c.mu.Lock()
@@ -351,6 +360,12 @@ func (c *Controller) applySettings(id string, snap driver.SettingsSnapshot) {
 	s.setTS = now
 	s.setFails = 0
 	s.prevMode = snap.Mode
+	if prevMode != "" && snap.Mode != "" && snap.Mode != prevMode {
+		// Any observed mode change starts the anti-flap window: rules may not
+		// write the opposite mode for ModeLockS. Manual/user writes included —
+		// the user always wins; the lock only disciplines automated rules.
+		s.lockMode, s.lockTS = snap.Mode, now
+	}
 	if snap.ChargeGear != nil {
 		g := *snap.ChargeGear
 		s.prevGear = &g
@@ -525,7 +540,7 @@ func (c *Controller) contextFromSampleLocked(s *invState, id string, row []any, 
 	}
 }
 
-func (c *Controller) mayExecuteLocked(s *invState, now time.Time) (bool, string) {
+func (c *Controller) mayExecuteLocked(s *invState, now time.Time, execMode string) (bool, string) {
 	if !s.caps.SupportsModeWrite {
 		return false, "driver_read_only"
 	}
@@ -537,6 +552,12 @@ func (c *Controller) mayExecuteLocked(s *invState, now time.Time) (bool, string)
 	}
 	if float64(now.Unix())-c.run.LastExec < float64(c.Cfg.ExecCooldownS) {
 		return false, "cooldown"
+	}
+	if c.Cfg.ModeLockS > 0 && s.lockMode != "" && execMode != "" && execMode != s.lockMode &&
+		now.Sub(s.lockTS).Seconds() < float64(c.Cfg.ModeLockS) {
+		// Anti-flap: a rule may not flip the mode back within ModeLockS of the
+		// last observed mode change (any origin — rule, manual, cloud).
+		return false, "mode_lock"
 	}
 	return true, "ok"
 }
@@ -741,7 +762,7 @@ func (c *Controller) StepOnce(ctx context.Context, cycle int, prevTMin *int) {
 
 			if c.IsReal() && execMode != "" {
 				c.mu.Lock()
-				okExec, why := c.mayExecuteLocked(s, now)
+				okExec, why := c.mayExecuteLocked(s, now, execMode)
 				if okExec && execMode == "battery" && s.battFaultActive {
 					// Battery is disconnected/faulted — writing "battery" mode
 					// would just trip the inverter's error state again.
@@ -757,6 +778,9 @@ func (c *Controller) StepOnce(ctx context.Context, cycle int, prevTMin *int) {
 					}
 					c.mu.Lock()
 					c.run.LastExec = float64(c.nowFn().Unix())
+					// Belt-and-braces: the write just happened — arm the anti-flap
+					// window even if the follow-up ReadSettings fails.
+					s.lockMode, s.lockTS = execMode, c.nowFn()
 					if matched.OncePerDay {
 						s.ruleState.Done[matched.ID] = true
 					}
@@ -940,6 +964,12 @@ func (c *Controller) BuildState() map[string]any {
 				battFlow = "charge"
 			} else if gridFeed != nil && !*gridFeed && s.snap.LoadW > 10 {
 				battFlow = "discharge"
+			} else if gridFeed != nil && *gridFeed && s.snap.ChargeW != nil && math.Abs(*s.snap.ChargeW) <= battFlowIdleW {
+				// Grid feeds the loads and the battery moves no current: idle.
+				// Instantaneous power beats the SoC trend — a real discharge that
+				// ended minutes ago still keeps the 90-min slope deeply negative
+				// (integer-SoC steps exaggerate it). (zean720 I2, 2026-12-05 evening)
+				battFlow = "idle"
 			} else if len(s.socHist) < 2 {
 				battFlow = "warming"
 			} else if slope > 0.3 {

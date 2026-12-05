@@ -87,18 +87,21 @@ func TestLoggerDayRotationAndRetention(t *testing.T) {
 
 // TestLoggerInheritAndSameDayRestart covers first-open behavior: a stale
 // inherited file is archived by mtime day, a fresh one is appended to.
+// Times anchor on the real clock: the logger decides "stale" by comparing the
+// file's mtime day (set here by WriteFile/Chtimes in real time) against
+// nowFn's day, so a hardcoded pretend-date breaks whenever the suite runs on a
+// later real day.
 func TestLoggerInheritAndSameDayRestart(t *testing.T) {
 	dir := t.TempDir()
 	l := NewLogger(dir, true, 7, os.Stdout)
-	now := func() time.Time {
-		tm, _ := time.ParseInLocation("2006-01-02 15:04:05", "2026-12-03 08:00:00", time.Local)
-		return tm
-	}
-	l.nowFn = now
+	now := time.Now()
+	l.nowFn = func() time.Time { return now }
+	yday := now.AddDate(0, 0, -1).Format("2006-01-02")
 
 	// Same-day restart: existing file with today's mtime must be appended to.
 	p := filepath.Join(dir, "I1.jsonl")
-	if err := os.WriteFile(p, []byte(`{"ts":"2026-12-03 00:00:01","ev":"frame"}`+"\n"), 0o644); err != nil {
+	seed := `{"ts":"` + now.Format("2006-01-02 15:04:05") + `","ev":"frame"}` + "\n"
+	if err := os.WriteFile(p, []byte(seed), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	l.Event("I1", "frame", map[string]any{"raw": "aa"})
@@ -106,21 +109,21 @@ func TestLoggerInheritAndSameDayRestart(t *testing.T) {
 	if strings.Count(got, "\n") != 2 {
 		t.Fatalf("same-day restart should append in place: %q", got)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "I1-2026-12-02.jsonl")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(dir, "I1-"+yday+".jsonl")); !os.IsNotExist(err) {
 		t.Fatalf("unexpected archive from same-day restart: %v", err)
 	}
 	l.Close()
 
 	// Stale inherited file (yesterday's mtime) must be archived on first open.
 	l2 := NewLogger(dir, true, 7, os.Stdout)
-	l2.nowFn = now
-	yesterday, _ := time.ParseInLocation("2006-01-02", "2026-12-02", time.Local)
+	l2.nowFn = func() time.Time { return now }
+	yesterday := now.AddDate(0, 0, -1)
 	if err := os.Chtimes(p, yesterday, yesterday); err != nil {
 		t.Fatal(err)
 	}
 	l2.Event("I1", "frame", map[string]any{"raw": "bb"})
-	arch := readAll(t, filepath.Join(dir, "I1-2026-12-02.jsonl"))
-	if !strings.Contains(arch, `"ts":"2026-12-03 00:00:01"`) {
+	arch := readAll(t, filepath.Join(dir, "I1-"+yday+".jsonl"))
+	if !strings.Contains(arch, seed) {
 		t.Fatalf("stale inherited file not archived intact: %q", arch)
 	}
 	if !strings.Contains(readAll(t, p), `"raw":"bb"`) {

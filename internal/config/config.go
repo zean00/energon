@@ -17,6 +17,7 @@ type Config struct {
 	CycleS           int                   `json:"cycle_s"`
 	StaleS           int                   `json:"stale_s"`
 	ExecCooldownS    int                   `json:"exec_cooldown_s"`
+	ModeLockS        int                   `json:"mode_lock_s"`
 	RefreshCooldownS int                   `json:"refresh_cooldown_s"`
 	GridVMin         float64               `json:"grid_v_min"`
 	GridLabel        string                `json:"grid_label"`
@@ -32,6 +33,7 @@ func Default() Config {
 		CycleS:           60,
 		StaleS:           180,
 		ExecCooldownS:    900,
+		ModeLockS:        3600,
 		RefreshCooldownS: 8,
 		GridVMin:         180.0,
 		GridLabel:        "Grid",
@@ -110,6 +112,9 @@ func (c *Config) Validate() error {
 	}
 	if c.ExecCooldownS < 0 {
 		c.ExecCooldownS = 900
+	}
+	if c.ModeLockS < 0 {
+		c.ModeLockS = 3600
 	}
 	if c.RefreshCooldownS < 0 {
 		c.RefreshCooldownS = 8
